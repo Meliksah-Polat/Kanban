@@ -1,4 +1,4 @@
-import type { PanoKisa, Pano, PanoUyesi } from "../types.ts";
+import type { PanoKisa, Pano, PanoUyesi, UyeAdayi } from "../types.ts";
 import { apiGet, apiPost, apiPatch, apiDelete } from "./istemci.ts";
 
 type IstekSecenekleri = Parameters<typeof apiGet>[1];
@@ -10,6 +10,10 @@ export function panolariGetir(secenekler?: IstekSecenekleri): Promise<PanoKisa[]
 
 export function panoGetir(panoId: number, secenekler?: IstekSecenekleri): Promise<Pano> {
   return apiGet<Pano>(`/panolar/${panoId}`, secenekler);
+}
+
+export function uyeAdaylariniGetir(panoId: number, secenekler?: IstekSecenekleri): Promise<UyeAdayi[]> {
+  return apiGet<UyeAdayi[]>(`/panolar/${panoId}/uye-adaylari`, secenekler);
 }
 
 export function panoOlustur(ad: string, secenekler?: IstekSecenekleri): Promise<PanoKisa> {
