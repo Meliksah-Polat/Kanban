@@ -31,21 +31,25 @@ def erisim_tokeni_uret(kullanici: Kullanici) -> str:
     return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
 
 
-def aktif_kullanici_getir(
-    token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)
-) -> Kullanici:
-    unauthorized = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Geçersiz veya süresi dolmuş oturum",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+def token_coz_kullanici_getir(token: str | None, db: Session) -> Kullanici | None:
+    if not token:
+        return None
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
         user_id = int(payload["sub"])
-    except (jwt.InvalidTokenError, KeyError, TypeError, ValueError) as exc:
-        raise unauthorized from exc
+    except (jwt.InvalidTokenError, KeyError, TypeError, ValueError):
+        return None
+    return db.get(Kullanici, user_id)
 
-    kullanici = db.get(Kullanici, user_id)
+
+def aktif_kullanici_getir(
+    token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)
+) -> Kullanici:
+    kullanici = token_coz_kullanici_getir(token, db)
     if kullanici is None:
-        raise unauthorized
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Geçersiz veya süresi dolmuş oturum",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return kullanici

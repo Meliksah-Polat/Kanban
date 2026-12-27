@@ -32,7 +32,7 @@ def pano_uyesi_dogrula(db: Session, pano_id: int, kullanici_id: int | None) -> N
     )
     if uye_id is None:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail="Atanan kişi bu panonun üyesi olmalıdır",
         )
 

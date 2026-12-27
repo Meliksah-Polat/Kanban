@@ -12,5 +12,9 @@ venv/
 node_modules/
 dist/
 .vite/
+*.tsbuildinfo
 coverage/
 *.log
+
+# Yuklenen kart ekleri
+yuklemeler/
