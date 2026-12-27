@@ -1,4 +1,4 @@
-import type { PanoKisa, Pano, PanoUyesi, UyeAdayi } from "../types.ts";
+import type { PanoKisa, Pano, PanoUyesi, UyeAdayi, DenetimIziSayfasi } from "../types.ts";
 import { apiGet, apiPost, apiPatch, apiDelete } from "./istemci.ts";
 
 type IstekSecenekleri = Parameters<typeof apiGet>[1];
@@ -10,6 +10,16 @@ export function panolariGetir(secenekler?: IstekSecenekleri): Promise<PanoKisa[]
 
 export function panoGetir(panoId: number, secenekler?: IstekSecenekleri): Promise<Pano> {
   return apiGet<Pano>(`/panolar/${panoId}`, secenekler);
+}
+
+export function panoDenetimIziGetir(
+  panoId: number,
+  sayfa = 1,
+  limit = 30,
+  secenekler?: IstekSecenekleri,
+): Promise<DenetimIziSayfasi> {
+  const params = new URLSearchParams({ sayfa: String(sayfa), limit: String(limit) });
+  return apiGet<DenetimIziSayfasi>(`/panolar/${panoId}/denetim-izi?${params.toString()}`, secenekler);
 }
 
 export function uyeAdaylariniGetir(panoId: number, secenekler?: IstekSecenekleri): Promise<UyeAdayi[]> {

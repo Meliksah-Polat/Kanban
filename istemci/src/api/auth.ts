@@ -1,6 +1,6 @@
 import type { Kullanici } from '../types.ts';
 
-import { apiGet, apiPatch, apiPost, ApiHatasi,TABAN_URL} from './istemci.ts';
+import { apiGet, apiPatch, apiPost, cevabiIsle, TABAN_URL } from './istemci.ts';
 
 export interface TokenCevabi {
   accessToken: string;
@@ -17,16 +17,16 @@ export async function girisYap(
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: govde,
   });
-  if (!response.ok) {
-    const detail = await response.json().catch(() => null);
-    throw new ApiHatasi(response.status, detail, response.status === 401 ? 'Kullanıcı adı veya şifre hatalı.' : undefined);
-  }
-  const veri = (await response.json()) as { access_token: string; token_type: string };
+  const veri = await cevabiIsle<{ access_token: string; token_type: string }>(response, {
+    yetkisizYoksay: true,
+    yetkisizMesaji: 'Kullanıcı adı veya şifre hatalı.',
+  });
   return { accessToken: veri.access_token, tokenType: veri.token_type };
 }
 
 export interface KullaniciKayitGirdisi {
   kullaniciAdi: string;
+  gorunenAd?: string | null;
   eposta?: string | null;
   sirket?: string | null;
   gorev?: string | null;
@@ -37,7 +37,7 @@ export function profilGetir(token: string): Promise<Kullanici> {
   return apiGet<Kullanici>('/auth/me', { token });
 }
 
-export function profilGuncelle(girdi: Omit<KullaniciKayitGirdisi, 'sifre'>, token: string): Promise<Kullanici> {
+export function profilGuncelle(girdi: Omit<KullaniciKayitGirdisi, 'sifre' | 'kullaniciAdi'>, token: string): Promise<Kullanici> {
   return apiPatch<typeof girdi, Kullanici>('/auth/me', girdi, { token });
 }
 

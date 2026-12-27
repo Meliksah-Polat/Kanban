@@ -1,8 +1,9 @@
-import { apiGet, apiPost } from "./istemci";
+import { apiDelete, apiGet, apiPost } from "./istemci";
 
 export interface KartYorumu {
   id: number;
   kartId: number;
+  kullaniciId: number | null;
   yazarAdi: string;
   mesaj: string;
   olusturmaZamani: string;
@@ -20,4 +21,8 @@ export function yorumlariGetir(kartId: number, token: string | null, once?: numb
 
 export function yorumEkle(kartId: number, mesaj: string, token: string | null) {
   return apiPost<{ mesaj: string }, KartYorumu>(`/kartlar/${kartId}/yorumlar`, { mesaj }, { token });
+}
+
+export function yorumSil(kartId: number, yorumId: number, token: string | null) {
+  return apiDelete(`/kartlar/${kartId}/yorumlar/${yorumId}`, { token });
 }

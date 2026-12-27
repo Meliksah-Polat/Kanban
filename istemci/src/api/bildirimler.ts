@@ -3,6 +3,9 @@ import { apiGet, apiPatch } from "./istemci";
 export interface Bildirim {
   id: number;
   panoId: number | null;
+  sutunId?: number | null;
+  kartId?: number | null;
+  hedefBolum?: string | null;
   mesaj: string;
   okundu: boolean;
   olusturmaZamani: string;
