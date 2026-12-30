@@ -1,31 +1,12 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
-import { BrowserRouter, Route, Routes } from "react-router";
-import "./styles.css";
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/inter';
+import './styles.css';
+import { App } from './App.tsx';
 
-function BaslangicSayfasi() {
-  return (
-    <main className="sayfa">
-      <section className="hosgeldin" aria-labelledby="baslik">
-        <span className="etiket">EKİP GÖREV PANOSU</span>
-        <h1 id="baslik">Kanban</h1>
-        <p>Projeyi birlikte adım adım kuruyoruz.</p>
-      </section>
-    </main>
+const root = createRoot(document.getElementById('root')!);
+root.render(
+  <StrictMode>
+    <App />
+  </StrictMode>
   );
-}
-
-function BulunamadiSayfasi() {
-  return <main className="sayfa"><h1>Sayfa bulunamadı</h1></main>;
-}
-
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<BaslangicSayfasi />} />
-        <Route path="*" element={<BulunamadiSayfasi />} />
-      </Routes>
-    </BrowserRouter>
-  </React.StrictMode>,
-);
