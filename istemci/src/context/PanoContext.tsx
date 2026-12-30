@@ -1,7 +1,6 @@
 import {
   createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useReducer,
@@ -9,11 +8,10 @@ import {
   useState,
   type Dispatch,
   type ReactNode,
-  type RefObject,
 } from "react";
 import { panoGetir } from "../api/panolar";
+import { useOturum } from "../hooks/useoturum";
 import type { Kart, Pano } from "../types";
-import { AuthContext } from "./AuthContext";
 
 type Eylem =
   | { tur: "TEMIZLE" }
@@ -28,8 +26,13 @@ export interface PanoBaglami {
   yukleniyor: boolean;
   hata: string;
   dispatch: Dispatch<Eylem>;
-  tasimaKilidi: RefObject<boolean>;
+  istekGecersizKil: () => void;
+  guncelPanoGetir: () => Pano | null;
+  tasimaBaslat: () => boolean;
+  tasimaBitir: () => void;
+  tasimaAktifMi: () => boolean;
   yenidenYukle: () => Promise<void>;
+  arkaPlandaYenile: (signal?: AbortSignal) => Promise<void>;
 }
 
 export const PanoContext = createContext<PanoBaglami | null>(null);
@@ -73,7 +76,9 @@ export function panoReducer(durum: Pano | null, eylem: Eylem): Pano | null {
 
   const sutunlar = durum.sutunlar.map((s) => {
     if (s.id !== kaynak.id && s.id !== hedef.id) return s;
-    const kartlar = s.kartlar.filter((k) => k.id !== kart.id);
+    const kartlar = [...s.kartlar]
+      .sort((a, b) => a.sira - b.sira)
+      .filter((k) => k.id !== kart.id);
     if (s.id === hedef.id) {
       const index = Math.max(0, Math.min(eylem.yeniSira, kartlar.length));
       kartlar.splice(index, 0, { ...kart, sutunId: hedef.id });
@@ -89,13 +94,47 @@ interface PanoProviderProps {
 }
 
 export function PanoProvider({ children, panoId }: PanoProviderProps) {
-  const auth = useContext(AuthContext);
-  const token = auth?.token ?? null;
+  const { token } = useOturum();
   const [pano, dispatch] = useReducer(panoReducer, null);
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState("");
   const istekNo = useRef(0);
   const tasimaKilidi = useRef(false);
+  const panoRef = useRef<Pano | null>(null);
+  panoRef.current = pano;
+
+  const istekGecersizKil = useCallback(() => {
+    ++istekNo.current;
+    setYukleniyor(false);
+  }, []);
+
+  const guncelPanoGetir = useCallback(() => panoRef.current, []);
+
+  const tasimaBaslat = useCallback(() => {
+    if (tasimaKilidi.current) return false;
+    tasimaKilidi.current = true;
+    return true;
+  }, []);
+
+  const tasimaBitir = useCallback(() => {
+    tasimaKilidi.current = false;
+  }, []);
+
+  const tasimaAktifMi = useCallback(() => tasimaKilidi.current, []);
+
+  const arkaPlandaYenile = useCallback(async (signal?: AbortSignal) => {
+    if (!token || tasimaKilidi.current) return;
+    const no = ++istekNo.current;
+    try {
+      const sonuc = await panoGetir(panoId, { token, signal });
+      if (no === istekNo.current && !signal?.aborted && !tasimaKilidi.current) {
+        dispatch({ tur: "YUKLE", pano: sonuc });
+        setHata("");
+      }
+    } catch {
+      /* Sessiz arka plan güncellemesinde geçici ağ hataları ekranı bozmaz. */
+    }
+  }, [panoId, token]);
 
   const yenidenYukle = useCallback(async (signal?: AbortSignal) => {
     const no = ++istekNo.current;
@@ -114,7 +153,9 @@ export function PanoProvider({ children, panoId }: PanoProviderProps) {
       }
     } catch (error) {
       if (no === istekNo.current && !signal?.aborted) {
-        dispatch({ tur: "TEMIZLE" });
+        if (panoRef.current?.id !== panoId) {
+          dispatch({ tur: "TEMIZLE" });
+        }
         setHata(error instanceof Error ? error.message : "Pano yüklenemedi.");
       }
     } finally {
@@ -132,8 +173,31 @@ export function PanoProvider({ children, panoId }: PanoProviderProps) {
   }, [yenidenYukle]);
 
   const value = useMemo(
-    () => ({ pano, yukleniyor, hata, dispatch, yenidenYukle, tasimaKilidi }),
-    [pano, yukleniyor, hata, yenidenYukle],
+    () => ({
+      pano,
+      yukleniyor,
+      hata,
+      dispatch,
+      istekGecersizKil,
+      guncelPanoGetir,
+      tasimaBaslat,
+      tasimaBitir,
+      tasimaAktifMi,
+      yenidenYukle,
+      arkaPlandaYenile,
+    }),
+    [
+      pano,
+      yukleniyor,
+      hata,
+      istekGecersizKil,
+      guncelPanoGetir,
+      tasimaBaslat,
+      tasimaBitir,
+      tasimaAktifMi,
+      yenidenYukle,
+      arkaPlandaYenile,
+    ],
   );
   return <PanoContext.Provider value={value}>{children}</PanoContext.Provider>;
 }
