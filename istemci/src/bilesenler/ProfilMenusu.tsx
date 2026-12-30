@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { Kullanici } from "../types";
+import { kisiAdi } from "../kisiAdi";
 
 export function ProfilMenusu({ kullanici, onCikis }: { kullanici: Kullanici; onCikis: () => void }) {
   const [acik, setAcik] = useState(false);
@@ -27,13 +28,13 @@ export function ProfilMenusu({ kullanici, onCikis }: { kullanici: Kullanici; onC
   }}>
     <button ref={dugme} type="button" className="profil-dugmesi" aria-expanded={acik}
       aria-controls="profil-menusu" onClick={() => setAcik(!acik)}>
-      <span className="profil-avatar" aria-hidden="true">{kullanici.kullaniciAdi.slice(0, 1).toLocaleUpperCase("tr-TR")}</span>
-      {kullanici.kullaniciAdi}
+      <span className="profil-avatar" aria-hidden="true">{kisiAdi(kullanici).slice(0, 1).toLocaleUpperCase("tr-TR")}</span>
+      {kisiAdi(kullanici)}
     </button>
     {acik && <section id="profil-menusu" className="profil-menusu" aria-label="Profil menüsü">
       <header>
-        <span className="profil-avatar" aria-hidden="true">{kullanici.kullaniciAdi.slice(0, 1).toLocaleUpperCase("tr-TR")}</span>
-        <div><strong>{kullanici.kullaniciAdi}</strong><small>@{kullanici.kullaniciAdi}</small></div>
+        <span className="profil-avatar" aria-hidden="true">{kisiAdi(kullanici).slice(0, 1).toLocaleUpperCase("tr-TR")}</span>
+        <div><strong>{kisiAdi(kullanici)}</strong><small>Hesap</small></div>
       </header>
       <div className="profil-bilgileri">
         {kullanici.eposta && <span>{kullanici.eposta}</span>}

@@ -71,7 +71,24 @@ export function Duzen() {
           <span className="site-logo-zemin"><img src="/logo.png" alt="" className="site-logo" /></span>
           <span>Makit</span>
         </Link>
-        {kullanici && kullanici.rol !== "yonetici" && <Link to="/panolarim" className="alink">Panolarım</Link>}
+        {kullanici && kullanici.rol !== "yonetici" && (
+          <>
+            <Link
+              to="/panolarim"
+              className="alink"
+              aria-current={pathname === '/panolarim' ? 'page' : undefined}
+            >
+              Panolarım
+            </Link>
+            <Link
+              to="/bana-atananlar"
+              className="alink"
+              aria-current={pathname === '/bana-atananlar' || pathname === '/atananlar' ? 'page' : undefined}
+            >
+              Bana Atananlar
+            </Link>
+          </>
+        )}
         {kullanici && kullanici.rol === 'yonetici' && (
           <Link to="/yonetici" className="alink">Yönetici Paneli</Link>
         )}

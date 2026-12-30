@@ -1,53 +1,47 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { kullaniciSil, kullanicilariGetir } from "../api/yonetim";
-import { ApiHatasi } from "../api/istemci";
 import { useOturum } from "../hooks/useoturum";
-import type { Kullanici, KullaniciSayfasi } from "../types";
+import { useSayfaliListe } from "../hooks/useSayfaliListe";
+import type { Kullanici } from "../types";
 import { HataMesaji } from "./HataMesaji";
 import { Yukleniyor } from "./Yukleniyor";
+import { kisiAdi } from "../kisiAdi";
 
-function hataMetni(error: unknown) {
-  if (error instanceof ApiHatasi && typeof error.detail === "object" && error.detail !== null
-    && "detail" in error.detail && typeof error.detail.detail === "string") {
-    return error.detail.detail;
-  }
-  return error instanceof Error ? error.message : "İşlem tamamlanamadı.";
-}
+const SAYFA_BOYUTU = 20;
 
 export function KullaniciYonetimi() {
   const { token, kullanici } = useOturum();
-  const [veri, setVeri] = useState<KullaniciSayfasi | null>(null);
-  const [sayfa, setSayfa] = useState(1);
   const [arama, setArama] = useState("");
   const [sirket, setSirket] = useState("");
-  const [yukleniyor, setYukleniyor] = useState(true);
   const [silinen, setSilinen] = useState<number | null>(null);
-  const [hata, setHata] = useState("");
-  const [yenileme, setYenileme] = useState(0);
-
-  useEffect(() => {
-    const kontrol = new AbortController();
-    setYukleniyor(true);
-    setHata("");
-    const zamanlayici = window.setTimeout(() => {
-    kullanicilariGetir(sayfa, arama.trim(), sirket.trim(), { token, signal: kontrol.signal })
-      .then((sonuc) => { if (!kontrol.signal.aborted) setVeri(sonuc); })
-      .catch((error: unknown) => { if (!kontrol.signal.aborted) setHata(hataMetni(error)); })
-      .finally(() => { if (!kontrol.signal.aborted) setYukleniyor(false); });
-    }, 300);
-    return () => { kontrol.abort(); window.clearTimeout(zamanlayici); };
-  }, [token, yenileme, sayfa, arama, sirket]);
+  const {
+    veri,
+    sayfa,
+    setSayfa,
+    yukleniyor,
+    hata,
+    setHata,
+    yenile,
+    silmeSonrasiYenile,
+  } = useSayfaliListe<Kullanici>({
+    token,
+    sayfaBoyutu: SAYFA_BOYUTU,
+    filtreAnahtari: JSON.stringify([arama.trim(), sirket.trim()]),
+    hataVarsayilan: "Kullanıcılar yüklenemedi.",
+    getir: (istenenSayfa, signal) =>
+      kullanicilariGetir(istenenSayfa, arama.trim(), sirket.trim(), { token, signal }),
+  });
 
   async function sil(hedef: Kullanici) {
-    if (!window.confirm(`${hedef.kullaniciAdi} hesabı silinsin mi?`)) return;
+    if (!window.confirm(`${kisiAdi(hedef)} hesabı silinsin mi?`)) return;
+    const silinenSayfa = sayfa;
     setSilinen(hedef.id);
     setHata("");
     try {
       await kullaniciSil(hedef.id, { token });
-      if (veri?.items.length === 1 && sayfa > 1) setSayfa(sayfa - 1);
-      else setYenileme((n) => n + 1);
+      silmeSonrasiYenile(silinenSayfa);
     } catch (error) {
-      setHata(hataMetni(error));
+      setHata(error instanceof Error ? error.message : "İşlem tamamlanamadı.");
     } finally {
       setSilinen(null);
     }
@@ -60,19 +54,24 @@ export function KullaniciYonetimi() {
         <label>Kullanıcı veya e-posta <input value={arama} maxLength={120} onChange={(e) => { setArama(e.target.value); setSayfa(1); }} /></label>
         <label>Şirket adı <input value={sirket} maxLength={120} onChange={(e) => { setSirket(e.target.value); setSayfa(1); }} /></label>
       </div>
-      <HataMesaji mesaj={hata} onTekrar={() => setYenileme((n) => n + 1)} />
-      {yukleniyor ? <Yukleniyor /> : <div className="tablo-kutusu"><table>
-        <thead><tr><th>Kullanıcı</th><th>E-posta</th><th>Şirket</th><th>Rol</th><th>İşlem</th></tr></thead>
-        <tbody>{veri?.items.map((k) => <tr key={k.id}>
-          <td>{k.kullaniciAdi}</td><td>{k.eposta ?? "—"}</td><td>{k.sirket ?? "—"}</td><td>{k.rol}</td>
-          <td><button type="button" disabled={k.id === kullanici?.id || silinen !== null}
-            onClick={() => void sil(k)}>Sil</button></td>
-        </tr>)}</tbody>
-      </table></div>}
-      {!yukleniyor && veri && <div className="islemler">
-        <button disabled={sayfa <= 1} onClick={() => setSayfa((n) => n - 1)}>Önceki</button>
-        <span>{sayfa} / {Math.max(1, Math.ceil(veri.toplam / 20))} · {veri.toplam} kullanıcı</span>
-        <button disabled={sayfa * 20 >= veri.toplam} onClick={() => setSayfa((n) => n + 1)}>Sonraki</button>
+      <HataMesaji mesaj={hata} onTekrar={yenile} />
+      {!veri && yukleniyor ? <Yukleniyor /> : veri && (
+        <div className={yukleniyor ? "tablo-kutusu tablo-guncelleniyor" : "tablo-kutusu"} aria-busy={yukleniyor}>
+          <table>
+            <thead><tr><th>Kullanıcı</th><th>E-posta</th><th>Şirket</th><th>Rol</th><th>İşlem</th></tr></thead>
+            <tbody>{veri.items.map((k) => <tr key={k.id}>
+              <td>{kisiAdi(k)}</td><td>{k.eposta ?? "—"}</td><td>{k.sirket ?? "—"}</td><td>{k.rol}</td>
+              <td><button type="button" disabled={k.id === kullanici?.id || silinen !== null}
+                onClick={() => void sil(k)}>Sil</button></td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      )}
+      {veri && <div className="islemler">
+        <button disabled={sayfa <= 1 || yukleniyor} onClick={() => setSayfa((n) => n - 1)}>Önceki</button>
+        <span>{sayfa} / {Math.max(1, Math.ceil(veri.toplam / SAYFA_BOYUTU))} · {veri.toplam} kullanıcı</span>
+        <button disabled={sayfa * SAYFA_BOYUTU >= veri.toplam || yukleniyor} onClick={() => setSayfa((n) => n + 1)}>Sonraki</button>
+        {yukleniyor && <small role="status">Güncelleniyor…</small>}
       </div>}
     </section>
   );

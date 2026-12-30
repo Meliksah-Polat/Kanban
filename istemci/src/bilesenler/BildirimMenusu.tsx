@@ -28,57 +28,103 @@ function bildirimTarihiYaz(deger: string) {
   return Number.isNaN(tarih.getTime()) ? "" : bildirimTarihi.format(tarih).replace(",", "");
 }
 
+function bildirimAdresi(bildirim: Bildirim): string {
+  if (!bildirim.panoId) return "/panolarim";
+  const bolum = bildirim.hedefBolum
+    ? `#${bildirim.hedefBolum}`
+    : /kartına yorum yazdı\.?$/.test(bildirim.mesaj)
+      ? "#yorumlar"
+      : /dosya ekledi|dosyasını kaldırdı/.test(bildirim.mesaj)
+        ? "#ekler"
+        : "";
+  if (bildirim.kartId) {
+    return `/panolar/${bildirim.panoId}/kartlar/${bildirim.kartId}${bolum}`;
+  }
+  if (bildirim.sutunId && !bolum) {
+    return `/panolar/${bildirim.panoId}#sutun-${bildirim.sutunId}`;
+  }
+  return `/panolar/${bildirim.panoId}${bolum}`;
+}
+
 export function BildirimMenusu({ token }: { token: string }) {
   const [acik, setAcik] = useState(false);
   const [veri, setVeri] = useState<BildirimListesi>({ items: [], okunmamisSayisi: 0 });
   const [hata, setHata] = useState("");
   const [yenileme, setYenileme] = useState(0);
   const kapsayici = useRef<HTMLDivElement>(null);
+  const dugme = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!acik) return;
     function disariTiklandi(event: PointerEvent) {
       if (event.target instanceof Node && !kapsayici.current?.contains(event.target)) setAcik(false);
     }
+    function tusBasildi(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setAcik(false);
+        dugme.current?.focus();
+      }
+    }
     document.addEventListener("pointerdown", disariTiklandi);
-    return () => document.removeEventListener("pointerdown", disariTiklandi);
+    document.addEventListener("keydown", tusBasildi);
+    return () => {
+      document.removeEventListener("pointerdown", disariTiklandi);
+      document.removeEventListener("keydown", tusBasildi);
+    };
   }, [acik]);
 
   useEffect(() => {
     const kontrol = new AbortController();
     async function yukle() {
+      if (document.hidden) return;
       try {
         const sonuc = await bildirimleriGetir(token, kontrol.signal);
         if (!kontrol.signal.aborted) { setVeri(sonuc); setHata(""); }
-      } catch {
-        if (!kontrol.signal.aborted) setHata("Bildirimler yüklenemedi.");
+      } catch (error) {
+        if (!kontrol.signal.aborted) {
+          setHata(error instanceof Error ? error.message : "Bildirimler yüklenemedi.");
+        }
       }
+    }
+    function gorunurlukDegisti() {
+      if (!document.hidden) void yukle();
     }
     void yukle();
     const zamanlayici = window.setInterval(() => void yukle(), 15000);
-    return () => { kontrol.abort(); window.clearInterval(zamanlayici); };
+    document.addEventListener("visibilitychange", gorunurlukDegisti);
+    return () => {
+      kontrol.abort();
+      window.clearInterval(zamanlayici);
+      document.removeEventListener("visibilitychange", gorunurlukDegisti);
+    };
   }, [token, yenileme]);
 
   async function oku(bildirim: Bildirim) {
     try {
       await bildirimOku(bildirim.id, token);
+      setHata("");
       setYenileme((n) => n + 1);
-    } catch { setHata("Bildirim silinemedi."); }
-    setAcik(false);
+      setAcik(false);
+    } catch (error) {
+      setHata(error instanceof Error ? error.message : "Bildirim silinemedi.");
+    }
   }
 
   async function tumunuOku() {
     try {
       await tumBildirimleriOku(token);
+      setHata("");
       setYenileme((n) => n + 1);
-    } catch { setHata("Bildirimler güncellenemedi."); }
+    } catch (error) {
+      setHata(error instanceof Error ? error.message : "Bildirimler güncellenemedi.");
+    }
   }
 
   return <div className="bildirim-kapsayici" ref={kapsayici} onBlur={(event) => {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setAcik(false);
   }}>
-    <button type="button" className="bildirim-dugme" aria-label={`Bildirimler, ${veri.okunmamisSayisi} okunmamış`}
-      aria-expanded={acik} aria-controls="bildirim-menusu" onClick={() => setAcik(!acik)}>
+    <button ref={dugme} type="button" className="bildirim-dugme" aria-label={`Bildirimler, ${veri.okunmamisSayisi} okunmamış`}
+      aria-expanded={acik} aria-controls={acik ? "bildirim-menusu" : undefined} onClick={() => setAcik(!acik)}>
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 20a2 2 0 0 0 4 0" />
@@ -93,9 +139,9 @@ export function BildirimMenusu({ token }: { token: string }) {
       {!hata && veri.items.length === 0 && <p>Henüz bildirim yok.</p>}
       <ul>{veri.items.map((bildirim) => {
         const icerik = <><span>{bildirimMetni(bildirim.mesaj)}</span><small>{bildirimTarihiYaz(bildirim.olusturmaZamani)}</small></>;
+        const hedefAdres = bildirimAdresi(bildirim);
         return <li key={bildirim.id} className={bildirim.okundu ? "" : "bildirim-yeni"}>
-          {bildirim.panoId ? <Link to={`/panolar/${bildirim.panoId}`} className="alink" onClick={() => void oku(bildirim)}>{icerik}</Link>
-            : <button type="button" className="bildirim-icerik" onClick={() => void oku(bildirim)}>{icerik}</button>}
+          <Link to={hedefAdres} className="alink" onClick={() => void oku(bildirim)}>{icerik}</Link>
         </li>;
       })}</ul>
     </section>}
