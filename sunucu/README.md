@@ -16,7 +16,7 @@ API belgeleri [localhost:8000/docs](http://localhost:8000/docs) adresindedir. Sa
 
 ## Testler
 
-Şu anda çalıştırılabilir pytest testi bulunmuyor. Testler eklendiğinde aşağıdaki komut kullanılabilir.
+Testleri aşağıdaki komutla çalıştırabilirsiniz.
 
 ```powershell
 python -m pytest sunucu/tests

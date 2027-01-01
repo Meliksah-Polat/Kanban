@@ -94,7 +94,7 @@ Canlı güncellemeleri denemek için Ayşe ve Mehmet hesaplarıyla ayrı tarayı
 
 ## Test ve derleme
 
-Sunucu testleri eklendiğinde depo kök dizininden çalıştırılabilir. Şu anda çalıştırılabilir pytest testi bulunmuyor.
+Sunucu testlerini depo kök dizininden çalıştırabilirsiniz.
 
 ```powershell
 python -m pytest sunucu/tests
